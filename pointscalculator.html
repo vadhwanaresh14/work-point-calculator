@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Work Points Calculator</title>
+<style>
+    body { font-family: Arial, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; background: #f5f5f5; }
+    input { margin: 5px 0; padding: 8px; width: 100%; }
+    button { padding: 10px 20px; margin-top: 10px; cursor: pointer; }
+    .result { margin-top: 20px; font-weight: bold; font-size: 1.2em; }
+</style>
+</head>
+<body>
+<h2>Work Points Calculator</h2>
+<label>Start Time:</label>
+<input type="time" id="startTime">
+<label>End Time:</label>
+<input type="time" id="endTime">
+<button onclick="calculatePoints()">Calculate Points</button>
+<div class="result" id="result"></div>
+
+<script>
+function calculatePoints() {
+    const startInput = document.getElementById("startTime").value;
+    const endInput = document.getElementById("endTime").value;
+
+    if (!startInput || !endInput) {
+        alert("Please enter both start and end times.");
+        return;
+    }
+
+    let start = new Date(`1970-01-01T${startInput}:00`);
+    let end = new Date(`1970-01-01T${endInput}:00`);
+    if (end <= start) {
+        end.setDate(end.getDate() + 1); // handle overnight shifts
+    }
+
+    let durationMin = Math.floor((end - start) / 60000); // total minutes
+    let roundedDuration = Math.floor(durationMin / 5) * 5; // round down to 5 min
+
+    // Base point
+    let points = 1;
+
+    // Post 40 min increments
+    let extraMin = Math.max(0, roundedDuration - 40);
+    while (extraMin > 0) {
+        if (extraMin <= 20) { // 40–60
+            points += 0.1;
+            extraMin -= 10;
+        } else if (extraMin <= 50) { // 60–90
+            points += 0.3;
+            extraMin -= 10;
+        } else { // 90+
+            points += 0.5;
+            extraMin -= 10;
+        }
+    }
+
+    // Determine dominant time slot
+    const slots = [
+        { start: "08:00", end: "18:00", mult: 1 },
+        { start: "18:00", end: "20:30", mult: 1.25 },
+        { start: "20:30", end: "23:00", mult: 1.5 },
+        { start: "23:00", end: "02:00", mult: 1.75 },
+        { start: "02:00", end: "08:00", mult: 2 }
+    ];
+
+    function minutesInSlot(slotStart, slotEnd) {
+        let s = new Date(`1970-01-01T${slotStart}:00`);
+        let e = new Date(`1970-01-01T${slotEnd}:00`);
+        if (e <= s) e.setDate(e.getDate() + 1); // overnight
+        let overlapStart = start > s ? start : s;
+        let overlapEnd = end < e ? end : e;
+        return Math.max(0, (overlapEnd - overlapStart)/60000);
+    }
+
+    let maxMinutes = 0;
+    let dominantMultiplier = 1;
+    for (let slot of slots) {
+        let minutes = minutesInSlot(slot.start, slot.end);
+        if (minutes > maxMinutes) {
+            maxMinutes = minutes;
+            dominantMultiplier = slot.mult;
+        } else if (minutes === maxMinutes && slot.mult > dominantMultiplier) {
+            dominantMultiplier = slot.mult; // tie-breaker
+        }
+    }
+
+    let finalPoints = (points * dominantMultiplier).toFixed(2);
+    document.getElementById("result").innerText = `Total Points: ${finalPoints}`;
+}
+</script>
+</body>
+</html>
